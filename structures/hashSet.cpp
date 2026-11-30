@@ -1,6 +1,5 @@
 #include "hashSet.h"
 #include <fstream>
-#include <cstdint>
 
 template <typename T>
 size_t HashSet<T>::hash(const T& key) const {
@@ -83,10 +82,8 @@ size_t HashSet<T>::getSize() const { return size; }
 template <typename T>
 T* HashSet<T>::getAll() const {
     if (size == 0) return nullptr;
-
     T* result = new T[size];
     size_t index = 0;
-
     for (size_t i = 0; i < capacity; ++i) {
         Node* cur = table[i];
         while (cur) {
@@ -98,54 +95,90 @@ T* HashSet<T>::getAll() const {
 }
 
 template <typename T>
-bool HashSet<T>::saveBinary(const string& filename) const {
-    ofstream out(filename, ios::binary);
-    if (!out) return false;
-
-    uint64_t cap = static_cast<uint64_t>(capacity);
-    uint64_t sz = static_cast<uint64_t>(size);
-    out.write(reinterpret_cast<const char*>(&cap), sizeof(cap));
-    out.write(reinterpret_cast<const char*>(&sz), sizeof(sz));
-
+void HashSet<T>::serializeText(const string& filename) const {
+    ofstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    file << size << "\n";
     for (size_t i = 0; i < capacity; ++i) {
         for (Node* cur = table[i]; cur; cur = cur->next) {
-            uint32_t len = static_cast<uint32_t>(cur->data.size());
-            out.write(reinterpret_cast<const char*>(&len), sizeof(len));
-            out.write(cur->data.data(), len);
+            file << cur->data << "\n";
         }
     }
-    return static_cast<bool>(out);
 }
 
 template <typename T>
-bool HashSet<T>::loadBinary(const string& filename) {
-    ifstream in(filename, ios::binary);
-    if (!in) return false;
+void HashSet<T>::deserializeText(const string& filename) {
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    free();
+    
+    size_t count = 0;
+    if (!(file >> count)) return;
+    
+    for (size_t i = 0; i < count; ++i) {
+        T val;
+        file >> val;
+        add(val);
+    }
+}
 
-    uint64_t cap = 0, sz = 0;
-    in.read(reinterpret_cast<char*>(&cap), sizeof(cap));
-    in.read(reinterpret_cast<char*>(&sz), sizeof(sz));
-    if (!in) return false;
+template <typename T>
+void HashSet<T>::serializeBinary(const string& filename) const {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    size_t cap = capacity;
+    size_t sz = size;
+    file.write((const char*)&cap, sizeof(cap));
+    file.write((const char*)&sz, sizeof(sz));
+    
+    for (size_t i = 0; i < capacity; ++i) {
+        for (Node* cur = table[i]; cur; cur = cur->next) {
+            size_t len = cur->data.size();
+            file.write((const char*)&len, sizeof(len));
+            file.write(cur->data.data(), len);
+        }
+    }
+}
 
+template <typename T>
+void HashSet<T>::deserializeBinary(const string& filename) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
     free();
     delete[] table;
-    capacity = (cap > 0) ? static_cast<size_t>(cap) : 1;
+    
+    size_t cap = 0, sz = 0;
+    file.read((char*)&cap, sizeof(cap));
+    file.read((char*)&sz, sizeof(sz));
+    
+    capacity = (cap > 0) ? cap : 1000;
     size = 0;
     table = new Node*[capacity];
     for (size_t i = 0; i < capacity; ++i) table[i] = nullptr;
-
-    for (uint64_t i = 0; i < sz; ++i) {
-        uint32_t len = 0;
-        in.read(reinterpret_cast<char*>(&len), sizeof(len));
-        if (!in) return false;
-        string s(len, '\0');
-        if (len > 0) {
-            in.read(&s[0], len);
-            if (!in) return false;
-        }
-        add(s);
+    
+    for (size_t i = 0; i < sz; ++i) {
+        size_t len = 0;
+        file.read((char*)&len, sizeof(len));
+        string val(len, '\0');
+        if (len > 0) file.read(&val[0], len);
+        add(val);
     }
-    return true;
 }
 
 template class HashSet<string>;

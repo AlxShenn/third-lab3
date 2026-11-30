@@ -65,42 +65,64 @@ void Array::set(size_t index, const string& text) {
     data[index] = text;
 }
 
-bool Array::saveBinary(const string& filename) const {
-    ofstream out(filename, ios::binary);
-    if (!out) return false;
-
-    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+void Array::serializeText(const string& filename) const {
+    ofstream file(filename);
+    if (!file.is_open()) throw runtime_error("Couldn't open this file!");
+    file << size << "\n";
     for (size_t i = 0; i < size; ++i) {
-        uint32_t len = static_cast<uint32_t>(data[i].size());
-        out.write(reinterpret_cast<const char*>(&len), sizeof(len));
-        out.write(data[i].data(), len);
+        file << data[i] << "\n";
     }
-    return static_cast<bool>(out);
 }
 
-bool Array::loadBinary(const string& filename) {
-    ifstream in(filename, ios::binary);
-    if (!in) return false;
+void Array::deserializeText(const string& filename) {
+    ifstream file(filename);
+    if (!file.is_open()) throw runtime_error("Couldn't open this file!");
 
-    size_t newSize = 0;
-    in.read(reinterpret_cast<char*>(&newSize), sizeof(newSize));
-    if (!in) return false;
     delete[] data;
     data = nullptr;
-    capacity = newSize > 0 ? newSize : 0;
-    data = (capacity > 0) ? new string[capacity] : nullptr;
-    size = newSize;
+    size = 0;
+    capacity = 0;
 
-    for (size_t i = 0; i < size; ++i) {
-        uint32_t len = 0;
-        in.read(reinterpret_cast<char*>(&len), sizeof(len));
-        if (!in) return false;
-        string s(len, '\0');
-        if (len > 0) {
-            in.read(&s[0], len);
-            if (!in) return false;
-        }
-        data[i] = s;
+    size_t count = 0;
+    if (!(file >> count)) return;
+    file.ignore();
+    
+    for (size_t i = 0; i < count; ++i) {
+        string val;
+        getline(file, val);
+        addEnd(val);
     }
-    return true;
+}
+
+void Array::serializeBinary(const string& filename) const {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) throw runtime_error("Couldn't open this file!");
+    
+    file.write((const char*)&size, sizeof(size));
+    for (size_t i = 0; i < size; ++i) {
+        size_t len = data[i].size();
+        file.write((const char*)&len, sizeof(len));
+        file.write(data[i].data(), len);
+    }
+}
+
+void Array::deserializeBinary(const string& filename) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) throw runtime_error("Couldn't open this file!");
+    
+    delete[] data;
+    data = nullptr;
+    size = 0;
+    capacity = 0;
+
+    size_t count = 0;
+    file.read((char*)&count, sizeof(count));
+    
+    for (size_t i = 0; i < count; ++i) {
+        size_t len = 0;
+        file.read((char*)&len, sizeof(len));
+        string val(len, '\0');
+        if (len > 0) file.read(&val[0], len);
+        addEnd(val);
+    }
 }

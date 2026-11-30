@@ -24,6 +24,9 @@ public:
     size_t length() const;
     void print() const;
     void set(size_t index, const string& text);
-    bool saveBinary(const string& filename) const;
-    bool loadBinary(const string& filename);
+    
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };

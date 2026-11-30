@@ -29,6 +29,8 @@ public:
     void add(const T& key);
     bool contains(const T& key) const;
 
-    bool saveBinary(const string& filename) const;
-    bool loadBinary(const string& filename);
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };

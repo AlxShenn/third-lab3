@@ -3,10 +3,12 @@
 #include <string>
 #include <iostream>
 
+using namespace std;
+
 class Stack {
 private:
     struct Node {
-        std::string text;
+        string text;
         Node* next;
     };
     Node* head;
@@ -14,12 +16,14 @@ private:
 public:
     Stack();
     ~Stack();
-    void push(const std::string& value);
-    void pop(std::string& outValue);
+    void push(const string& value);
+    void pop(string& outValue);
     bool isEmpty() const;
     void print() const;
     void clear();
 
-    bool saveBinary(const std::string& filename) const;
-    bool loadBinary(const std::string& filename);
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };

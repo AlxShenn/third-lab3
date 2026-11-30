@@ -1,10 +1,8 @@
 #include "dlist.h"
 #include <iostream>
 #include <fstream>
-#include <cstdint>
 
 Dlist::Dlist() : head(nullptr), tail(nullptr) {}
-
 Dlist::~Dlist() { clear(); }
 
 void Dlist::pushHead(const string& value) {
@@ -144,42 +142,65 @@ void Dlist::clear() {
     }
 }
 
-bool Dlist::saveBinary(const string& filename) const {
-    ofstream out(filename, ios::binary);
-    if (!out) return false;
-
-    uint32_t count = 0;
-    for (Node* cur = head; cur; cur = cur->next) ++count;
-    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
-
-    for (Node* cur = head; cur; cur = cur->next) {
-        uint32_t len = static_cast<uint32_t>(cur->text.size());
-        out.write(reinterpret_cast<const char*>(&len), sizeof(len));
-        out.write(cur->text.data(), len);
+void Dlist::serializeText(const string& filename) const {
+    ofstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
     }
-    return static_cast<bool>(out);
+    size_t count = 0;
+    for (Node* cur = head; cur; cur = cur->next) count++;
+    file << count << "\n";
+    for (Node* cur = head; cur; cur = cur->next) file << cur->text << "\n";
 }
 
-bool Dlist::loadBinary(const string& filename) {
-    ifstream in(filename, ios::binary);
-    if (!in) return false;
-
-    clear();
-
-    uint32_t count = 0;
-    in.read(reinterpret_cast<char*>(&count), sizeof(count));
-    if (!in) return false;
-
-    for (uint32_t i = 0; i < count; ++i) {
-        uint32_t len = 0;
-        in.read(reinterpret_cast<char*>(&len), sizeof(len));
-        if (!in) return false;
-        string s(len, '\0');
-        if (len > 0) {
-            in.read(&s[0], len);
-            if (!in) return false;
-        }
-        pushTail(s);
+void Dlist::deserializeText(const string& filename) {
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
     }
-    return true;
+    clear();
+    size_t count = 0;
+    if (!(file >> count)) return;
+    file.ignore();
+    for (size_t i = 0; i < count; ++i) {
+        string val;
+        getline(file, val);
+        pushTail(val);
+    }
+}
+
+void Dlist::serializeBinary(const string& filename) const {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    size_t count = 0;
+    for (Node* cur = head; cur; cur = cur->next) count++;
+    file.write((const char*)&count, sizeof(count));
+    for (Node* cur = head; cur; cur = cur->next) {
+        size_t len = cur->text.size();
+        file.write((const char*)&len, sizeof(len));
+        file.write(cur->text.data(), len);
+    }
+}
+
+void Dlist::deserializeBinary(const string& filename) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    clear();
+    size_t count = 0;
+    file.read((char*)&count, sizeof(count));
+    for (size_t i = 0; i < count; ++i) {
+        size_t len = 0;
+        file.read((char*)&len, sizeof(len));
+        string val(len, '\0');
+        if (len > 0) file.read(&val[0], len);
+        pushTail(val);
+    }
 }

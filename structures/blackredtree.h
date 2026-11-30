@@ -1,5 +1,7 @@
 #pragma once
 
+using namespace std;
+
 class RedBlackTree {
 private:
     struct Node {
@@ -20,10 +22,8 @@ private:
     void transplant(Node* u, Node* v);
     void Delete(Node* x);
     Node* findMin(Node* node) const;
-
     void printInOrder(Node* node) const;
-    void saveInOrder(Node* node, void* out) const;
-    void loadInOrder(int value);
+    void saveInOrder(Node* node, int* arr, size_t& idx) const;
 
 public:
     RedBlackTree();
@@ -35,6 +35,8 @@ public:
     void print() const;
     void clear();
 
-    bool saveBinary(const char* filename) const;
-    bool loadBinary(const char* filename);
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };

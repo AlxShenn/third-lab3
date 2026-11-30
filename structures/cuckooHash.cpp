@@ -1,7 +1,5 @@
 #include "cuckooHash.h"
 #include <fstream>
-#include <vector>
-#include <cstdint>
 
 template <typename T>
 size_t CuckooHash<T>::hash1(const T& key) const {
@@ -89,61 +87,112 @@ bool CuckooHash<T>::contains(const T& key) const {
 }
 
 template <typename T>
-bool CuckooHash<T>::saveBinary(const string& filename) const {
-    ofstream out(filename, ios::binary);
-    if (!out) return false;
-
-    uint64_t cap = static_cast<uint64_t>(capacity);
-    out.write(reinterpret_cast<const char*>(&cap), sizeof(cap));
-
-    std::vector<T> all;
-    all.reserve(size);
+void CuckooHash<T>::serializeText(const string& filename) const {
+    ofstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    size_t count = 0;
     for (size_t i = 0; i < capacity; ++i) {
-        if (table1[i].occupied) all.push_back(table1[i].key);
-        if (table2[i].occupied) all.push_back(table2[i].key);
+        if (table1[i].occupied) count++;
+        if (table2[i].occupied) count++;
     }
-
-    uint64_t cnt = static_cast<uint64_t>(all.size());
-    out.write(reinterpret_cast<const char*>(&cnt), sizeof(cnt));
-
-    for (const T& key : all) {
-        uint32_t len = static_cast<uint32_t>(key.size());
-        out.write(reinterpret_cast<const char*>(&len), sizeof(len));
-        out.write(key.data(), len);
+    
+    file << count << "\n";
+    
+    for (size_t i = 0; i < capacity; ++i) {
+        if (table1[i].occupied) file << table1[i].key << "\n";
+        if (table2[i].occupied) file << table2[i].key << "\n";
     }
-    return static_cast<bool>(out);
 }
 
 template <typename T>
-bool CuckooHash<T>::loadBinary(const string& filename) {
-    ifstream in(filename, ios::binary);
-    if (!in) return false;
-
-    uint64_t cap = 0, cnt = 0;
-    in.read(reinterpret_cast<char*>(&cap), sizeof(cap));
-    in.read(reinterpret_cast<char*>(&cnt), sizeof(cnt));
-    if (!in) return false;
-
+void CuckooHash<T>::deserializeText(const string& filename) {
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
     delete[] table1;
     delete[] table2;
-    capacity = (cap > 0) ? static_cast<size_t>(cap) : 1;
+    capacity = 100;
     size = 0;
     table1 = new Entry[capacity];
     table2 = new Entry[capacity];
-
-    for (uint64_t i = 0; i < cnt; ++i) {
-        uint32_t len = 0;
-        in.read(reinterpret_cast<char*>(&len), sizeof(len));
-        if (!in) return false;
+    
+    size_t count = 0;
+    if (!(file >> count)) return;
+    
+    for (size_t i = 0; i < count; ++i) {
         T key;
-        key.resize(len);
-        if (len > 0) {
-            in.read(&key[0], len);
-            if (!in) return false;
-        }
+        file >> key;
         add(key);
     }
-    return true;
+}
+
+template <typename T>
+void CuckooHash<T>::serializeBinary(const string& filename) const {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    size_t cap = capacity;
+    file.write((const char*)&cap, sizeof(cap));
+    
+    size_t count = 0;
+    for (size_t i = 0; i < capacity; ++i) {
+        if (table1[i].occupied) count++;
+        if (table2[i].occupied) count++;
+    }
+    file.write((const char*)&count, sizeof(count));
+    
+    for (size_t i = 0; i < capacity; ++i) {
+        if (table1[i].occupied) {
+            size_t len = table1[i].key.size();
+            file.write((const char*)&len, sizeof(len));
+            file.write(table1[i].key.data(), len);
+        }
+        if (table2[i].occupied) {
+            size_t len = table2[i].key.size();
+            file.write((const char*)&len, sizeof(len));
+            file.write(table2[i].key.data(), len);
+        }
+    }
+}
+
+template <typename T>
+void CuckooHash<T>::deserializeBinary(const string& filename) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    delete[] table1;
+    delete[] table2;
+    
+    size_t cap = 0;
+    file.read((char*)&cap, sizeof(cap));
+    capacity = (cap > 0) ? cap : 100;
+    size = 0;
+    table1 = new Entry[capacity];
+    table2 = new Entry[capacity];
+    
+    size_t count = 0;
+    file.read((char*)&count, sizeof(count));
+    
+    for (size_t i = 0; i < count; ++i) {
+        size_t len = 0;
+        file.read((char*)&len, sizeof(len));
+        string key(len, '\0');
+        if (len > 0) file.read(&key[0], len);
+        add(key);
+    }
 }
 
 template class CuckooHash<string>;

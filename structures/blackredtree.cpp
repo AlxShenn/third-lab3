@@ -1,9 +1,6 @@
 #include "blackredtree.h"
 #include <iostream>
 #include <fstream>
-#include <cstdint>
-
-using namespace std;
 
 RedBlackTree::RedBlackTree() : root(nullptr) {}
 
@@ -236,68 +233,79 @@ void RedBlackTree::clear() {
     root = nullptr;
 }
 
-void RedBlackTree::saveInOrder(Node* node, void* outPtr) const {
+void RedBlackTree::saveInOrder(Node* node, int* arr, size_t& idx) const {
     if (!node) return;
-    saveInOrder(node->left, outPtr);
-    ofstream& out = *((ofstream*)outPtr);
-    int value = node->data;
-    out.write((const char*)&value, sizeof(value));
-    saveInOrder(node->right, outPtr);
+    saveInOrder(node->left, arr, idx);
+    arr[idx++] = node->data;
+    saveInOrder(node->right, arr, idx);
 }
 
-void RedBlackTree::loadInOrder(int value) {
-    insert(value);
-}
-
-bool RedBlackTree::saveBinary(const char* filename) const {
-    ofstream out(filename, ios::binary);
-    if (!out) return false;
-
-    uint64_t count = 0;
+void RedBlackTree::serializeText(const string& filename) const {
+    ofstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
     
-    Node** stack = new Node*[100];
-    int stackCapacity = 100;
-    int stackSize = 0;
-    Node* cur = root;
-
-    while (cur || stackSize > 0) {
-        while (cur) {
-            if (stackSize == stackCapacity) {
-                stackCapacity *= 2;
-                Node** newStack = new Node*[stackCapacity];
-                for (int i = 0; i < stackSize; ++i) newStack[i] = stack[i];
-                delete[] stack;
-                stack = newStack;
-            }
-            stack[stackSize++] = cur;
-            cur = cur->left;
-        }
-        cur = stack[--stackSize];
-        ++count;
-        cur = cur->right;
+    int* arr = new int[1000];
+    size_t idx = 0;
+    saveInOrder(root, arr, idx);
+    
+    file << idx << "\n";
+    for (size_t i = 0; i < idx; ++i) {
+        file << arr[i] << "\n";
     }
-    delete[] stack;
-
-    out.write((const char*)&count, sizeof(count));
-    saveInOrder(root, &out);
-    return (bool)out;
+    delete[] arr;
 }
 
-bool RedBlackTree::loadBinary(const char* filename) {
-    ifstream in(filename, ios::binary);
-    if (!in) return false;
-
-    uint64_t count = 0;
-    in.read((char*)&count, sizeof(count));
-    if (!in) return false;
-
-    clear();
-
-    for (uint64_t i = 0; i < count; ++i) {
-        int value = 0;
-        in.read((char*)&value, sizeof(value));
-        if (!in) return false;
-        insert(value);
+void RedBlackTree::deserializeText(const string& filename) {
+    ifstream file(filename);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
     }
-    return true;
+    clear();
+    
+    size_t count = 0;
+    if (!(file >> count)) return;
+    
+    for (size_t i = 0; i < count; ++i) {
+        int val;
+        file >> val;
+        insert(val);
+    }
+}
+
+void RedBlackTree::serializeBinary(const string& filename) const {
+    ofstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    
+    int* arr = new int[1000];
+    size_t idx = 0;
+    saveInOrder(root, arr, idx);
+    
+    file.write((const char*)&idx, sizeof(idx));
+    file.write((const char*)arr, idx * sizeof(int));
+    delete[] arr;
+}
+
+void RedBlackTree::deserializeBinary(const string& filename) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) {
+        cout << "Couldn't open this file" << endl;
+        return;
+    }
+    clear();
+    
+    size_t count = 0;
+    file.read((char*)&count, sizeof(count));
+    
+    for (size_t i = 0; i < count; ++i) {
+        int val = 0;
+        file.read((char*)&val, sizeof(val));
+        insert(val);
+    }
 }

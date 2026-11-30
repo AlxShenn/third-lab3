@@ -1,5 +1,4 @@
 #pragma once
-
 #include <string>
 
 using namespace std;
@@ -23,7 +22,8 @@ public:
     void print() const;
     void clear();
 
-    // Бинарная сериализация
-    bool saveBinary(const string& filename) const;
-    bool loadBinary(const string& filename);
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };

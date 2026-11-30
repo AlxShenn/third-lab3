@@ -30,6 +30,8 @@ public:
     size_t getSize() const;
     T* getAll() const; 
 
-    bool saveBinary(const string& filename) const;
-    bool loadBinary(const string& filename);
+    void serializeText(const string& filename) const;
+    void deserializeText(const string& filename);
+    void serializeBinary(const string& filename) const;
+    void deserializeBinary(const string& filename);
 };
