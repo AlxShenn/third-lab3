@@ -122,26 +122,21 @@ void RedBlackTree::remove(int value) {
 
     Node* y = z;
     bool yOriginalRed = y->isRed;
-    Node* x = nullptr;
-    Node* xParent = nullptr;
+    Node* x;
 
     if (!z->left) {
         x = z->right;
-        xParent = z->parent;
         transplant(z, z->right);
     } else if (!z->right) {
         x = z->left;
-        xParent = z->parent;
         transplant(z, z->left);
     } else {
         y = findMin(z->right);
         yOriginalRed = y->isRed;
         x = y->right;
         if (y->parent == z) {
-            xParent = y;
             if (x) x->parent = y;
         } else {
-            xParent = y->parent;
             transplant(y, y->right);
             y->right = z->right;
             y->right->parent = y;
@@ -155,63 +150,58 @@ void RedBlackTree::remove(int value) {
     delete z;
 
     if (!yOriginalRed) {
-        Delete(x, xParent);
+        Delete(x);
     }
 }
 
-void RedBlackTree::Delete(Node* x, Node* parent) {
+void RedBlackTree::Delete(Node* x) {
     while (x != root && (!x || !x->isRed)) {
-        Node* xp = x ? x->parent : parent;
-        if (x == xp->left) {
-            Node* w = xp->right;
-            if (!w) { x = xp; parent = xp->parent; continue; }
-            if (w->isRed) {
+        if (x == x->parent->left) {
+            Node* w = x->parent->right;
+            if (w && w->isRed) {
                 w->isRed = false;
-                xp->isRed = true;
-                rotateLeft(xp);
-                w = xp->right;
+                x->parent->isRed = true;
+                rotateLeft(x->parent);
+                w = x->parent->right;
             }
             if ((!w->left || !w->left->isRed) && (!w->right || !w->right->isRed)) {
-                w->isRed = true;
-                x = xp;
-                parent = xp->parent;
+                if (w) w->isRed = true;
+                x = x->parent;
             } else {
                 if (!w->right || !w->right->isRed) {
                     if (w->left) w->left->isRed = false;
-                    w->isRed = true;
+                    if (w) w->isRed = true;
                     rotateRight(w);
-                    w = xp->right;
+                    w = x->parent->right;
                 }
-                w->isRed = xp->isRed;
-                xp->isRed = false;
+                if (w) w->isRed = x->parent->isRed;
+                x->parent->isRed = false;
                 if (w->right) w->right->isRed = false;
-                rotateLeft(xp);
+                rotateLeft(x->parent);
                 x = root;
             }
         } else {
-            Node* w = xp->left;
-            if (!w) { x = xp; parent = xp->parent; continue; }
-            if (w->isRed) {
+            Node* w = x->parent->left;
+            if (w && w->isRed) {
                 w->isRed = false;
-                xp->isRed = true;
-                rotateRight(xp);
-                w = xp->left;
+                x->parent->isRed = true;
+                rotateRight(x->parent);
+                w = x->parent->left;
             }
             if ((!w->right || !w->right->isRed) && (!w->left || !w->left->isRed)) {
-                w->isRed = true;
-                x = xp;
-                parent = xp->parent;
+                if (w) w->isRed = true;
+                x = x->parent;
             } else {
                 if (!w->left || !w->left->isRed) {
                     if (w->right) w->right->isRed = false;
-                    w->isRed = true;
+                    if (w) w->isRed = true;
                     rotateLeft(w);
-                    w = xp->left;
+                    w = x->parent->left;
                 }
-                w->isRed = xp->isRed;
-                xp->isRed = false;
+                if (w) w->isRed = x->parent->isRed;
+                x->parent->isRed = false;
                 if (w->left) w->left->isRed = false;
-                rotateRight(xp);
+                rotateRight(x->parent);
                 x = root;
             }
         }
@@ -264,7 +254,7 @@ bool RedBlackTree::saveBinary(const char* filename) const {
     if (!out) return false;
 
     uint64_t count = 0;
-
+    
     Node** stack = new Node*[100];
     int stackCapacity = 100;
     int stackSize = 0;
