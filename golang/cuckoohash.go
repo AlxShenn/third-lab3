@@ -1,8 +1,12 @@
 package structures
 
 import (
+	"bufio"
+	"encoding/binary"
 	"fmt"
 	"hash/fnv"
+	"os"
+	"strconv"
 )
 
 type CuckooEntry[T comparable] struct {
@@ -93,4 +97,109 @@ func (c *CuckooHash[T]) Contains(key T) bool {
 		return true
 	}
 	return false
+}
+
+func (c *CuckooHash[T]) SerializeText(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriter(file)
+	var temp []T
+	for i := 0; i < c.capacity; i++ {
+		if c.table1[i].occupied {
+			temp = append(temp, c.table1[i].key)
+		}
+		if c.table2[i].occupied {
+			temp = append(temp, c.table2[i].key)
+		}
+	}
+
+	fmt.Fprintln(writer, len(temp))
+	for _, v := range temp {
+		fmt.Fprintln(writer, v)
+	}
+	writer.Flush()
+}
+
+func (c *CuckooHash[T]) DeserializeText(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	c.table1 = make([]CuckooEntry[T], c.capacity)
+	c.table2 = make([]CuckooEntry[T], c.capacity)
+	c.size = 0
+
+	scanner := bufio.NewScanner(file)
+	if !scanner.Scan() {
+		return
+	}
+	count, _ := strconv.Atoi(scanner.Text())
+
+	for i := 0; i < count; i++ {
+		if scanner.Scan() {
+			var val T
+			fmt.Sscanf(scanner.Text(), "%v", &val)
+			c.Add(val)
+		}
+	}
+}
+
+func (c *CuckooHash[T]) SerializeBinary(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	var temp []T
+	for i := 0; i < c.capacity; i++ {
+		if c.table1[i].occupied {
+			temp = append(temp, c.table1[i].key)
+		}
+		if c.table2[i].occupied {
+			temp = append(temp, c.table2[i].key)
+		}
+	}
+
+	binary.Write(file, binary.LittleEndian, int64(len(temp)))
+	for _, v := range temp {
+		strVal := fmt.Sprintf("%v", v)
+		binary.Write(file, binary.LittleEndian, int64(len(strVal)))
+		file.WriteString(strVal)
+	}
+}
+
+func (c *CuckooHash[T]) DeserializeBinary(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	c.table1 = make([]CuckooEntry[T], c.capacity)
+	c.table2 = make([]CuckooEntry[T], c.capacity)
+	c.size = 0
+
+	var count int64
+	binary.Read(file, binary.LittleEndian, &count)
+
+	for i := 0; i < int(count); i++ {
+		var length int64
+		binary.Read(file, binary.LittleEndian, &length)
+		buf := make([]byte, length)
+		file.Read(buf)
+		var val T
+		fmt.Sscanf(string(buf), "%v", &val)
+		c.Add(val)
+	}
 }

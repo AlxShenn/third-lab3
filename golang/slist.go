@@ -1,6 +1,12 @@
 package structures
 
-import "fmt"
+import (
+	"bufio"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"strconv"
+)
 
 type SlistNode struct {
 	text string
@@ -147,4 +153,92 @@ func (s *Slist) Print() {
 
 func (s *Slist) Clear() {
 	s.head = nil
+}
+
+func (s *Slist) SerializeText(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriter(file)
+	var temp []string
+	cur := s.head
+	for cur != nil {
+		temp = append(temp, cur.text)
+		cur = cur.next
+	}
+
+	fmt.Fprintln(writer, len(temp))
+	for _, v := range temp {
+		fmt.Fprintln(writer, v)
+	}
+	writer.Flush()
+}
+
+func (s *Slist) DeserializeText(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	s.Clear()
+	scanner := bufio.NewScanner(file)
+	if !scanner.Scan() {
+		return
+	}
+	count, _ := strconv.Atoi(scanner.Text())
+
+	for i := 0; i < count; i++ {
+		if scanner.Scan() {
+			s.PushTail(scanner.Text())
+		}
+	}
+}
+
+func (s *Slist) SerializeBinary(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	var temp []string
+	cur := s.head
+	for cur != nil {
+		temp = append(temp, cur.text)
+		cur = cur.next
+	}
+
+	binary.Write(file, binary.LittleEndian, int64(len(temp)))
+	for _, v := range temp {
+		binary.Write(file, binary.LittleEndian, int64(len(v)))
+		file.WriteString(v)
+	}
+}
+
+func (s *Slist) DeserializeBinary(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	s.Clear()
+	var count int64
+	binary.Read(file, binary.LittleEndian, &count)
+
+	for i := 0; i < int(count); i++ {
+		var length int64
+		binary.Read(file, binary.LittleEndian, &length)
+		buf := make([]byte, length)
+		file.Read(buf)
+		s.PushTail(string(buf))
+	}
 }

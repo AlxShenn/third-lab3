@@ -1,6 +1,12 @@
 package structures
 
-import "fmt"
+import (
+	"bufio"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"strconv"
+)
 
 type Array struct {
 	data     []string
@@ -82,4 +88,84 @@ func (a *Array) Print() {
 		fmt.Printf("%s ", a.data[i])
 	}
 	fmt.Println()
+}
+
+func (a *Array) SerializeText(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriter(file)
+	fmt.Fprintln(writer, a.size)
+	for i := 0; i < a.size; i++ {
+		fmt.Fprintln(writer, a.data[i])
+	}
+	writer.Flush()
+}
+
+func (a *Array) DeserializeText(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	if !scanner.Scan() {
+		return
+	}
+	count, _ := strconv.Atoi(scanner.Text())
+
+	a.data = make([]string, count)
+	a.size = 0
+	a.capacity = count
+
+	for i := 0; i < count; i++ {
+		if scanner.Scan() {
+			a.AddEnd(scanner.Text())
+		}
+	}
+}
+
+func (a *Array) SerializeBinary(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	binary.Write(file, binary.LittleEndian, int64(a.size))
+	for i := 0; i < a.size; i++ {
+		binary.Write(file, binary.LittleEndian, int64(len(a.data[i])))
+		file.WriteString(a.data[i])
+	}
+}
+
+func (a *Array) DeserializeBinary(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	var count int64
+	binary.Read(file, binary.LittleEndian, &count)
+
+	a.data = make([]string, count)
+	a.size = 0
+	a.capacity = int(count)
+
+	for i := 0; i < int(count); i++ {
+		var length int64
+		binary.Read(file, binary.LittleEndian, &length)
+		buf := make([]byte, length)
+		file.Read(buf)
+		a.AddEnd(string(buf))
+	}
 }

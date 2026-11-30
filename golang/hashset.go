@@ -1,8 +1,12 @@
 package structures
 
 import (
+	"bufio"
+	"encoding/binary"
 	"fmt"
 	"hash/fnv"
+	"os"
+	"strconv"
 )
 
 type hashNode[T comparable] struct {
@@ -25,7 +29,7 @@ func NewHashSet[T comparable](cap int) *HashSet[T] {
 }
 
 func (h *HashSet[T]) hash(key T) int {
-	// Упрощенная хеш-функция через fmt.Sprintf для универсальности
+
 	hasher := fnv.New32a()
 	hasher.Write([]byte(fmt.Sprintf("%v", key)))
 	return int(hasher.Sum32()) % h.capacity
@@ -98,4 +102,94 @@ func (h *HashSet[T]) Clear() {
 		h.table[i] = nil
 	}
 	h.size = 0
+}
+
+func (h *HashSet[T]) SerializeText(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriter(file)
+	fmt.Fprintln(writer, h.size)
+	for i := 0; i < h.capacity; i++ {
+		cur := h.table[i]
+		for cur != nil {
+			fmt.Fprintln(writer, cur.data)
+			cur = cur.next
+		}
+	}
+	writer.Flush()
+}
+
+func (h *HashSet[T]) DeserializeText(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	h.Clear()
+	scanner := bufio.NewScanner(file)
+	if !scanner.Scan() {
+		return
+	}
+	count, _ := strconv.Atoi(scanner.Text())
+
+	for i := 0; i < count; i++ {
+		if scanner.Scan() {
+			var val T
+			fmt.Sscanf(scanner.Text(), "%v", &val)
+			h.Add(val)
+		}
+	}
+}
+
+func (h *HashSet[T]) SerializeBinary(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	binary.Write(file, binary.LittleEndian, int64(h.capacity))
+	binary.Write(file, binary.LittleEndian, int64(h.size))
+
+	for i := 0; i < h.capacity; i++ {
+		cur := h.table[i]
+		for cur != nil {
+			strVal := fmt.Sprintf("%v", cur.data)
+			binary.Write(file, binary.LittleEndian, int64(len(strVal)))
+			file.WriteString(strVal)
+			cur = cur.next
+		}
+	}
+}
+
+func (h *HashSet[T]) DeserializeBinary(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	h.Clear()
+	var cap, size int64
+	binary.Read(file, binary.LittleEndian, &cap)
+	binary.Read(file, binary.LittleEndian, &size)
+
+	for i := 0; i < int(size); i++ {
+		var length int64
+		binary.Read(file, binary.LittleEndian, &length)
+		buf := make([]byte, length)
+		file.Read(buf)
+		var val T
+		fmt.Sscanf(string(buf), "%v", &val)
+		h.Add(val)
+	}
 }

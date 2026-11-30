@@ -1,6 +1,12 @@
 package structures
 
-import "fmt"
+import (
+	"bufio"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"strconv"
+)
 
 type RBNode struct {
 	Data   int
@@ -155,4 +161,92 @@ func (t *RedBlackTree) Print() {
 
 func (t *RedBlackTree) Clear() {
 	t.root = nil
+}
+
+func (t *RedBlackTree) serializeInOrder(node *RBNode, arr *[]int) {
+	if node == nil {
+		return
+	}
+	t.serializeInOrder(node.Left, arr)
+	*arr = append(*arr, node.Data)
+	t.serializeInOrder(node.Right, arr)
+}
+
+func (t *RedBlackTree) SerializeText(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	var arr []int
+	t.serializeInOrder(t.root, &arr)
+
+	writer := bufio.NewWriter(file)
+	fmt.Fprintln(writer, len(arr))
+	for _, v := range arr {
+		fmt.Fprintln(writer, v)
+	}
+	writer.Flush()
+}
+
+func (t *RedBlackTree) DeserializeText(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	t.Clear()
+	scanner := bufio.NewScanner(file)
+	if !scanner.Scan() {
+		return
+	}
+	count, _ := strconv.Atoi(scanner.Text())
+
+	for i := 0; i < count; i++ {
+		if scanner.Scan() {
+			var val int
+			fmt.Sscanf(scanner.Text(), "%d", &val)
+			t.Insert(val)
+		}
+	}
+}
+
+func (t *RedBlackTree) SerializeBinary(filename string) {
+	file, err := os.Create(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	var arr []int
+	t.serializeInOrder(t.root, &arr)
+
+	binary.Write(file, binary.LittleEndian, int64(len(arr)))
+	for _, v := range arr {
+		binary.Write(file, binary.LittleEndian, int64(v))
+	}
+}
+
+func (t *RedBlackTree) DeserializeBinary(filename string) {
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Couldn't open this file")
+		return
+	}
+	defer file.Close()
+
+	t.Clear()
+	var count int64
+	binary.Read(file, binary.LittleEndian, &count)
+
+	for i := 0; i < int(count); i++ {
+		var val int64
+		binary.Read(file, binary.LittleEndian, &val)
+		t.Insert(int(val))
+	}
 }
